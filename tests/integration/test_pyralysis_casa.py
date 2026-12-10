@@ -105,7 +105,7 @@ def test_self_calibration_with_pyralysis(tmp_path):
     assert np.max(np.abs(phases)) > 10.0
 
 
-# Pyralysis 3.2.1 (#80): its own LoadData and CheckpointModelResiduals, and row selections
+# Pyralysis 4.0.0 (#207): residual images gridded with a kernel, the beam's position angle right
 
 
 def test_the_installed_pyralysis_is_one_wenuray_supports():
@@ -115,7 +115,7 @@ def test_the_installed_pyralysis_is_one_wenuray_supports():
     # The worker's Pyralysis, which may live in another environment (#148)
     version = backend._worker_versions(backend._interpreter())["pyralysis"]
     found = tuple(int(part) for part in version.split(".")[:3])
-    assert found >= MINIMUM_PYRALYSIS >= (3, 2, 1)
+    assert found >= MINIMUM_PYRALYSIS >= (4, 0, 0)
 
 
 def baseline_lengths(ms: str) -> np.ndarray:

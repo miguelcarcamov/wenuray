@@ -68,10 +68,8 @@ class TestConstruction:
             imager(maxiter=100)
 
     @pytest.mark.parametrize(
-        "name, source", [
-            ("imsize", "ImageGeometry"), ("term", "terms"), ("hermitian_symmetry", "folds"),
-            ("restore_weighting", "Weighting")
-        ]
+        "name, source",
+        [("imsize", "ImageGeometry"), ("term", "terms"), ("restore_weighting", "Weighting")]
     )
     def test_settings_wenuray_controls_are_rejected(self, name, source):
         with pytest.raises(TypeError, match=source):
@@ -146,6 +144,11 @@ class TestOptions:
             "optimizer": "fista",
             "mask_mode": "file"
         }
+
+    def test_hermitian_symmetry_is_the_users(self):
+        """#207: from Pyralysis 4.0.0 it no longer folds the visibilities in place (pyralysis#509)"""
+        assert imager(hermitian_symmetry=True)._cli_options()["hermitian_symmetry"] is True
+        assert "hermitian_symmetry" not in imager()._cli_options()
 
     @pytest.mark.parametrize("weighting", ["natural", "uniform"])
     def test_images_are_restored_with_the_reconstructions_weighting(self, weighting):
@@ -245,11 +248,11 @@ class TestReconstruct:
 
     def test_an_old_pyralysis_says_which_version_is_needed(self, worker):
         worker.reply, worker.returncode = {
-            "error": "PyralysisVersionError: The Pyralysis imager needs Pyralysis 3.2.1 or later "
-            "(found 3.1.0): pip install 'wenuray[pyralysis]'"
+            "error": "PyralysisVersionError: The Pyralysis imager needs Pyralysis 4.0.0 or later "
+            "(found 3.4.0): pip install 'wenuray[pyralysis]'"
         }, 1
 
-        with pytest.raises(ImportError, match=r"^The Pyralysis imager needs Pyralysis 3\.2\.1"):
+        with pytest.raises(ImportError, match=r"^The Pyralysis imager needs Pyralysis 4\.0\.0"):
             imager()
 
     def test_no_selection_selects_everything(self):

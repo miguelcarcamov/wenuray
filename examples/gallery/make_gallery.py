@@ -8,8 +8,8 @@ Reproducible: every scenario has its seed and a fixed date. In Wenuray's image:
 
 Work already done in the output directory (simulations, runs) is reused, so a run can be resumed.
 The simulations and the rebuilds run with WENURAY_PYRALYSIS_PYTHON if it is set, as Pyralysis's
-worker does; by default with this Python. Pyralysis reconstructs with a convolution kernel
-(GRIDDING), and its residual and restored images are rebuilt from its models with the same
+worker does; by default with this Python. Where a scenario asks for tclean's beam
+(tclean_beam), Pyralysis's residual and restored images are rebuilt from its models with that beam
 (restore_pyralysis.py).
 """
 import argparse
@@ -92,7 +92,6 @@ def pyralysis_imager(tclean: SelfcalResult, directory: str, backend: str) -> Pyr
         mask_mode="file",
         mask_path=path,
         array_backend=backend,
-        **GRIDDING,
     )
 
 
@@ -100,19 +99,6 @@ def pyralysis_imager(tclean: SelfcalResult, directory: str, backend: str) -> Pyr
 # extended emission smooth
 PYRALYSIS_TERMS = ["chi_squared", "tsv:1e-5"]
 PYRALYSIS_ITERATIONS = 100
-# Pyralysis's gridding. Its defaults (padding 1.2, no convolution kernel) are off by a few percent
-# of the peak around bright emission (clirai/pyralysis#414), and a model fitted with them makes up
-# for it. Pyralysis reconstructs with a Gaussian-sinc kernel tabulated 8 times per cell, on a grid
-# padded by 2: within 0.06% of the exact dirty image, the closest of the kernels its options can
-# build, which are 3 cells wide; tclean grids with a prolate spheroidal kernel 7 cells wide
-# (0.02%). Pyralysis 3.3.0 grids its residual images with its defaults whatever these say, so they
-# are rebuilt from its models with these too (restore_pyralysis)
-GRIDDING = {
-    "estimator": "degridding",
-    "ckernel": "gaussian-sinc",
-    "ckernel_oversampling": 8,
-    "padding_factor": 2.0,
-}
 IMAGERS = ("tclean", "Pyralysis")
 
 
@@ -137,19 +123,15 @@ def self_calibrate(ms: str, imager, output: str) -> SelfcalResult:
 
 
 def restore_pyralysis(
-    ms: str,
-    result: SelfcalResult,
-    imaging: Pyralysis,
-    ideal: ImagingResult,
-    beams: "str | None" = None
+    ms: str, result: SelfcalResult, imaging: Pyralysis, ideal: ImagingResult, beams: str
 ) -> "tuple[SelfcalResult, ImagingResult]":
     """
-    Pyralysis's residual and restored images rebuilt from its models with GRIDDING, in a
-    directory of the run's: each round's from the data calibrated as that round imaged them, and
-    the ideal image's. With ``beams``, each is restored with the beam of tclean's image of the same
-    name there instead of Pyralysis's (from the uv moments, half CASA's on MeerKAT's PSF), so that
-    the two imagers' images compare in Jy/beam. The rounds take the
-    statistics of the rebuilt images; their models and decisions stay Pyralysis's own
+    Pyralysis's residual and restored images rebuilt from its models, in a directory of the run's:
+    each round's from the data calibrated as that round imaged them, and the ideal image's, each
+    restored with the beam of tclean's image of the same name in ``beams`` instead of Pyralysis's
+    (from the uv moments, half CASA's on MeerKAT's PSF), so that the two imagers' images compare
+    in Jy/beam. The rounds take the statistics of the rebuilt images; their models and decisions
+    stay Pyralysis's own
     """
     import dataclasses
     import shutil
@@ -159,7 +141,7 @@ def restore_pyralysis(
     from wenuray.utils.image_utils import read_image
 
     run = os.path.dirname(os.path.abspath(result.final.image))
-    output = os.path.join(run, "gaussian-sinc" if beams is None else "tclean-beam")
+    output = os.path.join(run, "tclean-beam")
     os.makedirs(output, exist_ok=True)
     # The imager's grid, or the one the run resolved "auto" to
     grid = result.provenance.get("geometry")
@@ -184,7 +166,7 @@ def restore_pyralysis(
                     **options, "initial_model": os.path.join(run, stem + ".model.fits")
                 },
                 "outputs": outputs,
-                "beam": read_image(os.path.join(beams, stem + ".image"))[1] if beams else None,
+                "beam": read_image(os.path.join(beams, stem + ".image"))[1],
             }
             python = os.environ.get(PYTHON_SETTING, sys.executable)
             subprocess.run(
@@ -328,8 +310,8 @@ def main() -> None:
             ideal = figures.image_ideal(
                 ms, imaging, result, os.path.join(directory, imager.lower())
             )
-            if imager == "Pyralysis":
-                beams = os.path.join(directory, "tclean") if table.get("tclean_beam") else None
+            if imager == "Pyralysis" and table.get("tclean_beam"):
+                beams = os.path.join(directory, "tclean")
                 result, ideal = restore_pyralysis(ms, result, imaging, ideal, beams)
             groups[imager].append(
                 show(table, name, imager, ms, result, ideal, extent, args.figures)

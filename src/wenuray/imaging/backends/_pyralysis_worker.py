@@ -94,8 +94,7 @@ def run(request: dict) -> None:
     args = parse(
         request["options"], [
             "--input-path", ms, "--output-model", outputs["model"], "--output-residual",
-            outputs["residual"], "--output-restored", outputs["restored"], "--restore",
-            "--no-hermitian-symmetry"
+            outputs["residual"], "--output-restored", outputs["restored"], "--restore"
         ]
     )
     for name in ("input_path", "output_model", "output_residual", "output_restored"):
@@ -150,10 +149,12 @@ def run(request: dict) -> None:
         TeardownDaskCluster().execute(context)
 
 
-# The first Pyralysis whose pipeline loads CORRECTED_DATA with a selection and writes MODEL_DATA
-# (pyralysis#358, #359), leaves visibilities off the uv grid out of fits (#369) and follows the
-# loss's gradient with degridding (#377)
-MINIMUM_PYRALYSIS = (3, 2, 1)
+# Pyralysis 4.0.0 (#207): earlier versions grid the residual images, which give each round's noise
+# and peak S/N, off by a few percent of the peak around bright emission (pyralysis#414), restore
+# with a beam turned by 90 degrees (#427), and fold the visibilities in place with
+# hermitian_symmetry (#509). 3.2.1 was the first to load CORRECTED_DATA with a selection and write
+# MODEL_DATA (#358, #359)
+MINIMUM_PYRALYSIS = (4, 0, 0)
 
 
 class PyralysisVersionError(ImportError):

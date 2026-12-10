@@ -200,31 +200,13 @@ difference of the two parallel hands, which the gains, the same in both, don't t
 when it is the lower ([#153](https://github.com/miguelcarcamov/wenuray/issues/153)): neither
 warning is given then. The figures and numbers here were made before.
 
-## What Pyralysis's simulation needs for CASA
-
-A measurement set from Pyralysis 3.3's simulation doesn't open in CASA as it comes. `simulate.py`'s
-`write()` patches three things, filed upstream:
-
-- The pipeline's export writes only the main table, so every subtable is empty
-  ([pyralysis#405](https://gitlab.com/clirai/pyralysis/-/issues/405)). Write with
-  `DaskMS(...).write(dataset, tables="ALL")`.
-- The spectral windows record REST frequencies, which tclean can't convert
-  ([pyralysis#406](https://gitlab.com/clirai/pyralysis/-/issues/406)). Observatories record TOPO.
-- The `FEED` table is empty, so tclean finds no receptors
-  ([pyralysis#407](https://gitlab.com/clirai/pyralysis/-/issues/407)). Each antenna gets a row with
-  ALMA's linear feeds, X and Y.
-
-Two more don't stop CASA here: `STATE_ID` and `PROCESSOR_ID` point to empty tables
-([pyralysis#408](https://gitlab.com/clirai/pyralysis/-/issues/408)), and the antenna gains are drawn
-independently for every integration and channel
-([pyralysis#409](https://gitlab.com/clirai/pyralysis/-/issues/409)). The latter is why this
-tutorial uses one channel per spectral window, and why its gains change faster than real ones do.
-
 ## Try it yourself
 
-- **Slower or stronger errors**: change `phase_sigma` and `amp_sigma` in `gain_errors()`.
-- **A longer ladder**: once gains can be correlated in time (pyralysis#409), add `Phasecal("120s")`
-  between `inf` and `int`, and watch the corrections fall round by round. Or let the data choose:
+- **Stronger errors**: change `phase_error` and `amplitude_error` in `simulate.py`'s
+  `OBSERVATION`.
+- **A longer ladder**: make the gains drift slowly, as the atmosphere's do, with a `coherence_time`
+  in `OBSERVATION` (e.g. `coherence_time=300.0`, in seconds), add `Phasecal("120s")` between `inf`
+  and `int`, and watch the corrections fall round by round. Or let the data choose:
   `Repeat(Phasecal("auto"))` shortens the solint round by round until the corrections are at the
   noise ([Solints from the data](guide.md#solints-from-the-data)). Here, with gains that change
   every integration, it goes straight to `int`.

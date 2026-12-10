@@ -42,11 +42,11 @@ dependencies:
   - contourpy==1.4.0
   - cycler==0.12.1
   - dafits==2.0.0
-  - dask==2024.10.0
+  - dask==2025.4.1
   - dask-image==2026.5.0
   - dask-ms==0.2.32
   - deprecated==3.0.1
-  - distributed==2024.10.0
+  - distributed==2025.4.1
   - docstring-parser==0.18.0
   - donfig==0.8.1.post1
   - ducc0==0.42.0
@@ -90,7 +90,7 @@ dependencies:
   - pyerfa==2.0.1.5
   - pyfftw==0.15.1
   - pyparsing==3.3.3
-  - pyralysis==3.3.0
+  - pyralysis==4.0.0
   - pyregion==2.3.0
   - python-casacore==3.7.1
   - python-dateutil==4.0.0
