@@ -29,9 +29,9 @@ from importlib.metadata import PackageNotFoundError, packages_distributions, ver
 from types import MappingProxyType
 from typing import Callable, ClassVar, Mapping, Optional, Tuple
 
+import astropy.units as u
 import numpy as np
 from casatasks import delmod
-from casatools import quanta
 
 from ..config import AUTO, ImageGeometry, Selection
 from ..utils.image_utils import read_image
@@ -219,11 +219,21 @@ class Imager(ABC):
         return result
 
 
+# CASA's shorthands for arcseconds and arcminutes, which astropy doesn't parse
+_SHORTHANDS = {'"': "arcsec", "'": "arcmin"}
+
+
 def _radians(cell: str) -> float:
-    quantity = quanta().quantity(cell)
-    if not quantity["unit"]:  # tclean reads a bare number as arcseconds
-        quantity["unit"] = "arcsec"
-    return quanta().convert(quantity, "rad")["value"]
+    """
+    A cell in radians, read as CASA reads it: a bare number is in arcseconds, as tclean takes it
+    """
+    text = cell.strip()
+    if text[-1:] in _SHORTHANDS:
+        text = text[:-1] + _SHORTHANDS[text[-1]]
+    quantity = u.Quantity(text)
+    if quantity.unit == u.dimensionless_unscaled:
+        quantity = quantity.value * u.arcsec
+    return float(quantity.to_value(u.rad))
 
 
 def _round_down(value: float, digits: int = 3) -> float:
