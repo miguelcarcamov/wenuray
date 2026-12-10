@@ -1,6 +1,7 @@
 """
-Rebuilds the residual and restored images of a Pyralysis model, restored with a given beam. Runs with Pyralysis's Python (WENURAY_PYRALYSIS_PYTHON), reading a request on
-stdin like Wenuray's Pyralysis worker, whose option parser it uses:
+Rebuilds the residual and restored images of a Pyralysis model, restored with a given beam. Runs
+with Pyralysis's Python (WENURAY_PYRALYSIS_PYTHON), reading a request on stdin like Wenuray's
+Pyralysis worker, whose option parser it uses:
 
     {"worker": <_pyralysis_worker.py>, "ms": ..., "taql": ..., "options": {...},
      "outputs": {"model": ..., "residual": ..., "restored": ...},
@@ -42,8 +43,7 @@ def main() -> None:
     args = worker.parse(
         request["options"], [
             "--input-path", request["ms"], "--output-model", outputs["model"], "--output-residual",
-            outputs["residual"], "--output-restored", outputs["restored"], "--restore",
-            "--no-hermitian-symmetry"
+            outputs["residual"], "--output-restored", outputs["restored"], "--restore"
         ]
     )
     for name in ("input_path", "output_model", "output_residual", "output_restored"):

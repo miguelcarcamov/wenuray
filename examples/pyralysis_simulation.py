@@ -303,8 +303,8 @@ def simulate(observation: Observation, sources: list, path: str) -> None:
     injector = gain_errors(observation)
     gains = injector.generate_gains(corrupted)
     # Multiplicative before additive, as in a receiver chain
-    injector.apply_gains(corrupted, gains)
-    thermal_noise(observation).apply(corrupted)
+    corrupted = injector.apply_gains(corrupted, gains)
+    corrupted = thermal_noise(observation).apply(corrupted)
     write(corrupted, path)
     ideal = observe(observation, sources)
     thermal_noise(observation).apply(ideal)

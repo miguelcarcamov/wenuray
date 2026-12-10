@@ -198,6 +198,9 @@ class TestRecipe:
         assert isinstance(run.imager, Pyralysis)
         assert run.imager.options["mask_mode"] == "auto"
         assert "1 mJy/beam" in recipe(imager="pyralysis")
+        # #207: Pyralysis 4.0.0's own gridding; ckernel_oversampling is a no-op there, gone in 4.1
+        assert not {"estimator", "ckernel", "ckernel_oversampling", "padding_factor"
+                    } & set(run.imager.options)
 
     def test_an_unknown_imager(self):
         with pytest.raises(ValueError, match="imager must be one of"):
