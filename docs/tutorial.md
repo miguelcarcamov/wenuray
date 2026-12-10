@@ -112,7 +112,7 @@ the same 0.0153″ cell. It differs where the recipe uses what we know about the
 `wenuray suggest tutorial.ms --image` adds one quick image, in 50 s here, and decides the amplitude
 step from the S/N it predicts
 ([`suggested-image.toml`](https://github.com/miguelcarcamov/wenuray/blob/development/examples/simulated/suggested-image.toml)).
-This disk is bright enough. The amplitude solutions' predicted S/N over a scan is 120, well above
+This disk is bright enough. The amplitude solutions' predicted S/N over a scan is 118, well above
 the 6 they need, so the step stays:
 
 ```{literalinclude} ../examples/simulated/suggested-image.toml
@@ -137,17 +137,20 @@ the round only if the image improves. The log tells the story:
 
 | Round | Solution interval | Peak S/N | Image noise | Model flux | Gain corrections / their noise |
 | --- | --- | --- | --- | --- | --- |
-| initial | | 310 | 59.2 µJy/beam | 0.106 Jy | |
-| phase | `inf` | 380 | 48.4 µJy/beam | 0.107 Jy | 6.3 |
-| phase | `int` | 1215 | 24.7 µJy/beam | 0.179 Jy | 14.5 |
-| amplitude and phase | `int` | 1241 | 24.3 µJy/beam | 0.179 Jy | phase 0.3, amplitude 1.5 |
+| initial | | 346 | 53.4 µJy/beam | 0.108 Jy | |
+| phase | `inf` | 367 | 50.4 µJy/beam | 0.108 Jy | 6.2 |
+| phase | `int` | 1272 | 23.6 µJy/beam | 0.180 Jy | 14.2 |
+| amplitude and phase | `int` | 1287 | 23.5 µJy/beam | 0.180 Jy | phase 0.3, amplitude 1.5 |
 | *ideal: no gain errors* | | *1245* | *24.1 µJy/beam* | *0.179 Jy* | |
 
 Before calibration, the phase errors scatter the visibilities so much that they partly cancel out:
-the image holds only 0.106 of the 0.18 Jy. The solution over the whole observation helps a little.
-The solutions every integration recover the flux and bring the noise to within 1% of the ideal
-image's. The last round's corrections are at the level of their own noise (0.3 and 1.5): there was
-nothing left to correct, which is what convergence looks like.
+the image holds only 0.108 of the 0.18 Jy. The solution over the whole observation helps a little.
+The solutions every integration recover the flux and bring the noise down to the ideal image's,
+and 2% below it. That is not a better calibration than a perfect one: solutions every integration
+fit some of the noise too. Each integration solves 42 phases (one antenna is the reference) from
+903 baselines, which takes about √(1 − 42/903) = 0.977 of the noise, as measured. The last round's
+corrections are at the level of their own noise (0.3 and 1.5): there was nothing left to correct,
+which is what convergence looks like.
 
 ## 4. Look at the results
 
@@ -180,25 +183,17 @@ found nothing more to correct.
 
 The phases Wenuray found against those injected, relative to the reference antenna. Left: one
 antenna over the two hours, integration by integration. Right: every antenna at every integration.
-They agree to 3.0° rms. The errors were 40° per antenna, so 56° rms between an antenna and the
+They agree to 3.0° rms. The errors were 40° per antenna, so 55° rms between an antenna and the
 reference.
 ```
 
-## What the warnings mean
+## Warnings
 
-Wenuray warns twice during this run, and here both are false alarms:
-
-- *The data's noise is 1.51 times the noise their weights state.*
-- *The residual inside the source mask is below the thermal noise* (rounds 2 and 3).
-
-Wenuray measured the noise from the difference between consecutive integrations, which cancels
-the source as long as the gains change slowly. In this simulation they change completely every
-integration, so the differences kept part of the source, and the noise measured came out about
-twice too high. The weights are right (`SIGMA` matches the noise of the ideal data exactly), and the
-residual isn't below the real thermal noise. Since 1.2.1 Wenuray also measures the noise from the
-difference of the two parallel hands, which the gains, the same in both, don't touch, and uses it
-when it is the lower ([#153](https://github.com/miguelcarcamov/wenuray/issues/153)): neither
-warning is given then. The figures and numbers here were made before.
+Wenuray checks the data's weights against their noise, and each round's residual inside the
+source mask against the thermal noise, and warns when they disagree. This run gives no warning.
+The noise of data whose gains change every integration, as here, is measured from the difference
+of the two parallel hands, which the gains, the same in both, don't touch
+([#153](https://github.com/miguelcarcamov/wenuray/issues/153)).
 
 ## Try it yourself
 

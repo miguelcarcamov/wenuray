@@ -1,8 +1,8 @@
 # A Wenuray self-calibration recipe suggested from tutorial.ms by `wenuray suggest` (Wenuray
-# 1.2.2.dev3). Each value derived from the data says why. Check it with `wenuray validate`, then
+# 1.2.2.dev5). Each value derived from the data says why. Check it with `wenuray validate`, then
 # `wenuray run` it. Paths are relative to this file.
 # --image: a quick tclean model of DATA, cleaned to 5.0 x the residual's robust rms, the largest
-# peak noise alone reaches over the image's 2.2e+05 beams, holds 103 mJy in 447 components; its
+# peak noise alone reaches over the image's 2.2e+05 beams, holds 105 mJy in 479 components; its
 # visibilities' median amplitude, 17.9 mJy, predicts the solution S/N below.
 
 ms = "tutorial.ms"             # the calibrated target data in DATA
@@ -24,7 +24,7 @@ gaintype = "T"                 # one solution for both polarizations, with the S
 type = "tclean"                # or "pyralysis"
 niter = 1000
 # each round cleans to 3 x its residual rms, which approaches the thermal noise from the data,
-# 22.7 uJy/beam, as the gains improve
+# 23 uJy/beam, as the gains improve
 nsigma = 3.0
 # the cell: the Nyquist cell over 2.5; the size: 2.5 primary-beam FWHMs (#67)
 geometry = { imsize = [2500, 2500], cell = "0.0153arcsec" }
@@ -41,7 +41,7 @@ solint = "inf"
 type = "repeat"
 step = { type = "phase", solint = "auto" }
 
-# Amplitudes last: the amplitude solutions' predicted S/N over a scan, 120.0 (CASA's, the antenna's
+# Amplitudes last: the amplitude solutions' predicted S/N over a scan, 118.3 (CASA's, the antenna's
 # over sqrt(2)), reaches 6 (2 x minsnr). If the run's models can't support an amplitude solution,
 # "auto" finds no solint and the run ends there, with the phases kept.
 [[steps]]
