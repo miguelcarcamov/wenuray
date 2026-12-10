@@ -67,7 +67,6 @@ CONTROLLED = {
     "restore_robust_parameter": "Weighting",
     "term": "Pyralysis(terms=...)",
     "optimizer": "Pyralysis(optimizer=...)",
-    "hermitian_symmetry": "the imager (off: it folds the visibilities in place)",
 }
 
 # Wenuray's weighting schemes and their Pyralysis names

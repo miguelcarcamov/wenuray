@@ -10,8 +10,7 @@ For each observation it writes, next to each other:
   calibration would give;
 - <ms>.gains.npz: each antenna's injected gain relative to the reference antenna, per integration.
 
-It runs with a Python that has Pyralysis and imports neither wenuray nor casatools. Pyralysis 3.3's measurement sets need three patches for CASA, made in
-write(): pyralysis#405 (subtables), #406 (frequency frame) and #407 (FEED).
+It runs with a Python that has Pyralysis (4.0 or later) and imports neither wenuray nor casatools.
 """
 from dataclasses import dataclass
 from importlib import resources
@@ -51,8 +50,8 @@ class Observation:
     integration, duration :
         In seconds
     coherence_time :
-        In seconds, how long the gain errors take to change (DriftingGainInjector); None draws
-        them anew for every integration (Pyralysis's AntennaGainInjector)
+        In seconds, the lag at which the gain errors' correlation drops to 1/e: they drift
+        smoothly over it. None draws them anew for every integration
     """
     configuration: str
     frequency: float
@@ -198,61 +197,31 @@ def observe(observation: Observation, sources: list):
     return context.dataset
 
 
-def drifting_gain_injector():
-    """
-    DriftingGainInjector, defined on first use, since its base class is Pyralysis's
-    """
-    from dataclasses import dataclass
-
-    from pyralysis.injectors import AntennaGainInjector
-
-    @dataclass
-    class DriftingGainInjector(AntennaGainInjector):
-        """
-        Antenna gains that drift smoothly in time, as the atmosphere's do, unlike
-        AntennaGainInjector's, which are drawn anew for every integration (pyralysis#409).
-
-        Each antenna's phase, and the logarithm of its amplitude, is a stationary Gaussian process
-        with a squared-exponential correlation of coherence_time seconds, made of random Fourier
-        features: sigma sqrt(2 / n) sum cos(omega_k t + phi_k), with omega_k ~ N(0, 1 / tau^2).
-        The gains are a function of the time alone, so every block of rows gets the same ones.
-        """
-        coherence_time: float = 300.0
-        features: int = 200
-
-        def _apply_gain_block(
-            self, vis_block, antenna1_block, antenna2_block, time_block, n_ant, n_freq, noise_model
-        ):
-            random = np.random.default_rng(self.seed)
-            shape = (2, n_ant, self.features)
-            omega = random.normal(0.0, 1.0 / self.coherence_time, shape)
-            offset = random.uniform(0.0, 2 * np.pi, shape)
-            times, at = np.unique(time_block, return_inverse=True)
-            process = np.sqrt(2.0 / self.features
-                              ) * np.cos(omega[..., None] * times + offset[..., None]).sum(axis=2)
-            gains = np.exp(self.amp_sigma * process[0] + 1j * self.phase_sigma * process[1])
-            product = gains[antenna1_block, at] * np.conj(gains[antenna2_block, at])
-            return (vis_block * product[:, None, None]).astype(vis_block.dtype)
-
-    return DriftingGainInjector
-
-
 def gain_errors(observation: Observation):
     """
-    Antenna-based gains. With a coherence time, they drift smoothly (DriftingGainInjector);
-    without, Pyralysis's AntennaGainInjector draws them anew for every integration (and channel;
-    there is one), so only solutions at every integration can follow them
+    Antenna-based gains, from Pyralysis's AntennaGainModel: each antenna's phase and the logarithm
+    of its amplitude. With a coherence time T they drift smoothly, as the atmosphere's do: a
+    stationary Gaussian process with the squared-exponential correlation exp[-(tau / T)^2]
+    (PowerLawProcess with hurst 1). Without, they are drawn anew for every integration, so only
+    solutions at every integration can follow them. The logarithm's rms s makes the amplitude's
+    fractional rms sqrt(exp(s^2) - 1) amplitude_error
     """
     from pyralysis.injectors import AntennaGainInjector
+    from pyralysis.models.noise import AntennaGainModel, PowerLawProcess, WhiteProcess
 
-    options = dict(
-        amp_sigma=observation.amplitude_error,
-        phase_sigma=np.radians(observation.phase_error),
-        seed=observation.seed
+    rms = (
+        np.radians(observation.phase_error),
+        float(np.sqrt(np.log1p(observation.amplitude_error**2))),
     )
     if observation.coherence_time is None:
-        return AntennaGainInjector(**options)
-    return drifting_gain_injector()(coherence_time=observation.coherence_time, **options)
+        phase, log_amplitude = (WhiteProcess(value) for value in rms)
+    else:
+        phase, log_amplitude = (
+            PowerLawProcess(value, coherence_time=observation.coherence_time, hurst=1.0)
+            for value in rms
+        )
+    model = AntennaGainModel(phase=(phase, ), log_amplitude=(log_amplitude, ))
+    return AntennaGainInjector(model=model, seed=observation.seed)
 
 
 def thermal_noise(observation: Observation):
@@ -272,36 +241,12 @@ def thermal_noise(observation: Observation):
 
 def write(dataset, path: str) -> None:
     """
-    Writes the dataset as a measurement set CASA reads, patching what Pyralysis 3.3's simulation
-    leaves out
+    Writes the dataset as a measurement set CASA reads: with every subtable, and a FEED table
+    filled for the antennas' feeds
     """
-    from casacore.tables import table
     from pyralysis.io import DaskMS
 
-    # pyralysis#405: subtables are written only when asked for
     DaskMS(output_name=path).write(dataset, tables="ALL")
-    # pyralysis#406: REST (0) frequencies can't be converted to the frame CASA images in;
-    # observatories record TOPO (5)
-    with table(path + "/SPECTRAL_WINDOW", readonly=False, ack=False) as windows:
-        windows.putcol("MEAS_FREQ_REF", np.full(windows.nrows(), 5, dtype=np.int32))
-    # pyralysis#407: the FEED table is left empty; each antenna gets linear feeds, X and Y (the
-    # simulation's correlations are XX and YY)
-    with table(path + "/ANTENNA", ack=False) as antennas:
-        nantennas = antennas.nrows()
-    with table(path + "/FEED", readonly=False, ack=False) as feeds:
-        feeds.addrows(nantennas)
-        feeds.putcol("ANTENNA_ID", np.arange(nantennas, dtype=np.int32))
-        feeds.putcol("FEED_ID", np.zeros(nantennas, dtype=np.int32))
-        feeds.putcol("SPECTRAL_WINDOW_ID", np.full(nantennas, -1, dtype=np.int32))
-        feeds.putcol("BEAM_ID", np.full(nantennas, -1, dtype=np.int32))
-        feeds.putcol("NUM_RECEPTORS", np.full(nantennas, 2, dtype=np.int32))
-        feeds.putcol("TIME", np.zeros(nantennas))
-        feeds.putcol("INTERVAL", np.zeros(nantennas))
-        feeds.putcol("POSITION", np.zeros((nantennas, 3)))
-        feeds.putcol("BEAM_OFFSET", np.zeros((nantennas, 2, 2)))
-        feeds.putcol("POLARIZATION_TYPE", np.tile(["X", "Y"], (nantennas, 1)))
-        feeds.putcol("POL_RESPONSE", np.tile(np.eye(2, dtype=np.complex64), (nantennas, 1, 1)))
-        feeds.putcol("RECEPTOR_ANGLE", np.tile([0.0, np.pi / 2], (nantennas, 1)))
 
 
 def write_ideal(dataset, path: str) -> None:
@@ -331,51 +276,37 @@ def write_ideal(dataset, path: str) -> None:
         ideal.putcol("DATA", data[rows])
 
 
-def write_injected_gains(observation: Observation, sources: list, path: str) -> None:
+def write_injected_gains(observation: Observation, gains, path: str) -> None:
     """
-    <ms>.gains.npz: each antenna's injected gain relative to the reference antenna. The same seeded
-    gain errors applied to unit visibilities give g_i conj(g_j) on each baseline, and the baselines
-    to the reference antenna give g_i conj(g_ref)
+    <ms>.gains.npz: each antenna's injected gain relative to the reference antenna,
+    g_i conj(g_ref), per integration, from the gain table Pyralysis drew (one spectral window, one
+    channel)
     """
-    import dask.array as da
     from casacore.tables import table
 
-    dataset = observe(observation, sources)
-    for ms in dataset.ms_list:
-        visibilities = ms.visibilities.dataset
-        visibilities["DATA"] = visibilities["DATA"].copy(
-            data=da.ones_like(visibilities["DATA"].data)
-        )
-    gain_errors(observation).apply(dataset)
-    (ms, ) = dataset.ms_list
-    visibilities = ms.visibilities.dataset
-    product = visibilities["DATA"].data[:, 0, 0].compute()
-    antenna1 = visibilities["ANTENNA1"].data.compute()
-    antenna2 = visibilities["ANTENNA2"].data.compute()
-    times = visibilities["TIME"].data.compute()
     with table(path + "/ANTENNA", ack=False) as antennas:
         names = list(antennas.getcol("NAME"))
     reference = names.index(observation.reference_antenna)
-    epochs = np.unique(times)
-    gains = np.ones((len(names), len(epochs)), dtype=complex)
-    for rows, antenna, conjugate in (
-        (antenna2 == reference, antenna1, False), (antenna1 == reference, antenna2, True)
-    ):
-        index = np.searchsorted(epochs, times[rows])
-        values = product[rows]
-        gains[antenna[rows], index] = np.conj(values) if conjugate else values
-    np.savez(path + ".gains.npz", times=epochs, gains=gains, names=names, reference=reference)
+    table_gains = gains.compute_complex_gains(0)[:, :, 0]
+    relative = table_gains * np.conj(table_gains[reference])
+    np.savez(
+        path + ".gains.npz", times=gains.times, gains=relative, names=names, reference=reference
+    )
 
 
 def simulate(observation: Observation, sources: list, path: str) -> None:
     """
-    Writes the observation, its ideal copy and its injected gains. A fresh injector for each use:
-    a seeded injector continues its random stream once used
+    Writes the observation, its ideal copy and its injected gains. The gains are drawn once and
+    kept; the thermal noise, seeded, is the same in both observations
     """
     corrupted = observe(observation, sources)
-    (gain_errors(observation) + thermal_noise(observation)).apply(corrupted)
+    injector = gain_errors(observation)
+    gains = injector.generate_gains(corrupted)
+    # Multiplicative before additive, as in a receiver chain
+    corrupted = injector.apply_gains(corrupted, gains)
+    corrupted = thermal_noise(observation).apply(corrupted)
     write(corrupted, path)
     ideal = observe(observation, sources)
     thermal_noise(observation).apply(ideal)
     write_ideal(ideal, path)
-    write_injected_gains(observation, sources, path)
+    write_injected_gains(observation, gains, path)

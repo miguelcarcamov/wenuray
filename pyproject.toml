@@ -24,8 +24,8 @@ requires = [
 [project]
 # Project authors and maintainers
 authors = [
-  {name = "Miguel Cárcamo", email = "miguel.carcamo@usach.cl"},
-  {name = "Simon Casassus"}
+  { name = "Miguel Cárcamo", email = "miguel.carcamo@usach.cl" },
+  { name = "Simon Casassus" }
 ]
 # PyPI classifiers for better package discoverability
 classifiers = [
@@ -72,8 +72,8 @@ keywords = [
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
 maintainers = [
-  {name = "Miguel Cárcamo", email = "miguel.carcamo@usach.cl"},
-  {name = "Simon Casassus"}
+  { name = "Miguel Cárcamo", email = "miguel.carcamo@usach.cl" },
+  { name = "Simon Casassus" }
 ]
 # The distribution, the import and the command are all wenuray
 name = "wenuray"
@@ -90,10 +90,10 @@ tclean = "wenuray.imaging.backends.tclean:Tclean"
 [project.optional-dependencies]
 # Only wenuray.selfcalibration.observers.GainPlotObserver needs it
 plots = ["matplotlib>=3.8"]
-# 3.2.1 is the first Pyralysis whose pipeline loads CORRECTED_DATA with a selection and writes
-# MODEL_DATA (#80). It depends on ska-ost-array-config, published on SKA's index:
+# 4.0.0 grids residual images and restores them right (#207; MINIMUM_PYRALYSIS in
+# _pyralysis_worker.py says why). It depends on ska-ost-array-config, published on SKA's index:
 # pip install "wenuray[pyralysis]" --extra-index-url https://artefact.skao.int/repository/pypi-internal/simple
-pyralysis = ["pyralysis>=3.2.1"]
+pyralysis = ["pyralysis>=4.0.0"]
 # Only wenuray.utils.reproject() needs it; it pulls in dask, zarr and image libraries
 reproject = ["reproject>=0.14"]
 test = ["matplotlib>=3.8", "pytest>=8", "reproject>=0.14"]

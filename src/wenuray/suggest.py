@@ -640,14 +640,8 @@ def _imager(summary: DataSummary, imager: str) -> List[str]:
                 "mask_mode", "auto", "a mask keeps the model from absorbing the gain errors; "
                 "\"file\" and mask_path for your own"
             ),
-            _line(
-                "estimator", "degridding",
-                "this and the next three: gridding within 0.06% of the exact transform"
-            ),
-            _line("ckernel", "gaussian-sinc"),
-            _line("ckernel_oversampling", 8),
-            _line("padding_factor", 2.0),
         ]
+        # Pyralysis 4.0.0's default gridding is within about 0.02% of the exact transform (#207)
         if thermal is not None:
             lines += _comment("The thermal noise from the data is {0}.".format(_flux(thermal)))
     if summary.geometry is None:

@@ -59,13 +59,12 @@ solve on.
 **The gain errors follow the physics.** The ionosphere's phase grows towards low frequency and with
 baseline length; the troposphere's grows with frequency and baseline length; amplitude errors grow
 with frequency (pointing and opacity). As the atmosphere's, they drift smoothly, over a coherence
-time of one to fifteen minutes, shorter at high frequency and on long baselines. Pyralysis's
-`AntennaGainInjector` draws gains independently for every integration (pyralysis#409), and errors
-that change that fast mostly average out: they blur and dim the image but hardly show. So the gallery
-uses a subclass of it, `DriftingGainInjector` in
-[`pyralysis_simulation.py`](https://github.com/miguelcarcamov/wenuray/blob/development/examples/pyralysis_simulation.py),
-whose gains are smooth random processes in time, on top of thermal noise from the radiometer
-equation.
+time of one to fifteen minutes, shorter at high frequency and on long baselines. Errors drawn
+anew for every integration would mostly average out: they blur and dim the image but hardly show.
+So each antenna's phase and log amplitude is a smooth random process in time, Pyralysis's
+`AntennaGainModel` with a `PowerLawProcess` whose correlation drops to 1/e over the coherence time
+([`pyralysis_simulation.py`](https://github.com/miguelcarcamov/wenuray/blob/development/examples/pyralysis_simulation.py)),
+on top of thermal noise from the radiometer equation.
 
 **The self-calibration is the same everywhere**: phase solutions over the whole observation, then
 over two minutes, then every 30 s integration, and last amplitude-and-phase solutions over five
@@ -127,46 +126,26 @@ grid and the visibilities decides how faithful their models and residuals are.
 | Step | tclean | Pyralysis |
 | --- | --- | --- |
 | Fitting the model | Major cycles: the residual visibilities gridded into a dirty image, CLEANed in the image | χ² **on the visibilities** (row by row), never gridded |
-| Predicting the model's visibilities (and, for Pyralysis, the χ² gradient) | FFT of the model on a grid padded by 1.2, degridded with a prolate spheroidal kernel 7 cells wide, tabulated 100 times per cell | FFT of the model on a padded grid, interpolated at each visibility: by default bilinearly, on a grid padded by 1.2 |
-| Residual image | The residual visibilities gridded with the same kernel | The residual visibilities gridded, by Pyralysis 3.3.0 always without a kernel on a grid padded by 1.2 |
+| Predicting the model's visibilities (and, for Pyralysis, the χ² gradient) | FFT of the model on a grid padded by 1.2, degridded with a prolate spheroidal kernel 7 cells wide, tabulated 100 times per cell | FFT of the model on a grid padded by 1.2, degridded with a Kaiser-Bessel kernel tuned to the padding, evaluated at each visibility's own offset |
+| Residual image | The residual visibilities gridded with the same kernel | The residual visibilities gridded with the same kernel |
 | Restored image | The model convolved with a Gaussian fitted to the PSF's main lobe, plus the residual image | The same, with a Gaussian from the second moments of the weighted uv coverage |
 
-CASA's kernel is within 0.02% of the exact dirty image. Pyralysis's defaults are off by a few
-percent of the peak around bright emission ([clirai/pyralysis#414](https://gitlab.com/clirai/pyralysis/-/work_items/414)):
-the model, fitted through that prediction, makes up for it, and its residual image shows bowls
-around bright emission. So the gallery sets Pyralysis's prediction to a Gaussian-sinc kernel
-tabulated 8 times per cell, on a grid padded by 2 (`estimator="degridding"`,
-`ckernel="gaussian-sinc"`, `ckernel_oversampling=8`, `padding_factor=2.0`), within 0.06% of the
-exact dirty image. Pyralysis's options build kernels 3 cells wide only, which leaves its prolate
-spheroidal kernel, tclean's, less accurate than this one. Pyralysis 3.3.0 grids its residual image
-with its defaults whatever these options say, so the gallery rebuilds each round's residual and
-restored images from the round's model with the same kernel and padding
-([`restore_pyralysis.py`](https://github.com/miguelcarcamov/wenuray/blob/development/examples/gallery/restore_pyralysis.py)).
-The round's noise and peak S/N in the figures are the rebuilt images'; the self-calibration's
-decisions were taken on Pyralysis's own. The rebuilt images come from a copy of the data,
-calibrated round by round as the run did; where a round's solutions failed and flagged data, the
-copy's flags differ from the run's by those few percent of the data.
+Both are within about 0.02% of the exact transform, so the gallery uses each imager's defaults.
+Before 4.0.0, Pyralysis predicted bilinearly and gridded its residual images without a kernel, a
+few percent of the peak off around bright emission
+([clirai/pyralysis#414](https://gitlab.com/clirai/pyralysis/-/work_items/414)); Wenuray needs
+4.0.0 or later.
 
 The two imagers' beams differ too. The moments' Gaussian is the one that matches the PSF's
 curvature at its peak, which the longest baselines decide; CASA's follows the main lobe down to
 its sidelobes. They agree to a few percent where the PSF is close to a Gaussian (the VLA's, ALMA's
 compact configurations), but MeerKAT's PSF, a narrow core on broad shoulders from its dense core of
 antennas, gives Pyralysis a beam half the size of CASA's on each axis, and ALMA's long
-configurations one 20% smaller. Pyralysis 3.3.0's position angles are also about 90° from CASA's.
+configurations one 20% smaller.
 A smaller beam gives a lower peak in Jy/beam over the same noise, so for MeerKAT the gallery
 restores Pyralysis's images with tclean's beam of the same round (`tclean_beam = true` in
 `scenarios.toml`), and their peak S/N compare; elsewhere it keeps Pyralysis's own beam. The beam
 does not touch the model or the residual image, nor the self-calibration.
-
-To use the same gridding in your runs, pass these options to the imager:
-
-```python
-Pyralysis(geometry, weighting, terms=[...], optimizer="lbfgsb",
-          estimator="degridding", ckernel="gaussian-sinc", ckernel_oversampling=8,
-          padding_factor=2.0)
-```
-
-Its residual images keep Pyralysis's own gridding until Pyralysis grids them with these options.
 
 ## The results
 
@@ -342,5 +321,4 @@ weights. It was a false alarm: it measured the noise from the difference between
 integrations, which keeps part of a bright source when the gains change within an integration's
 time, as they do here on the longest baselines. It now also measures it from the difference of the
 parallel hands, which those gains don't touch
-([#153](https://github.com/miguelcarcamov/wenuray/issues/153)). The simulated measurement sets also need the patches for Pyralysis 3.3 described in the
-[tutorial](tutorial.md#what-pyralysiss-simulation-needs-for-casa).
+([#153](https://github.com/miguelcarcamov/wenuray/issues/153)).

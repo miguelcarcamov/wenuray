@@ -6,18 +6,20 @@ import pytest
 from wenuray.imaging.backends import _pyralysis_worker as worker
 
 
-@pytest.mark.parametrize("found", ["3.2.1", "3.2.2", "3.10.0", "4.0.0", "3.2.1.dev4+g1a2b3c"])
+@pytest.mark.parametrize(
+    "found", ["4.0.0", "4.0.1", "4.10.0", "5.0.0", "4.0.0rc4", "4.0.1.dev4+g1a2b3c"]
+)
 def test_a_recent_enough_pyralysis_passes(monkeypatch, found):
     monkeypatch.setattr(metadata, "version", lambda name: found)
 
     worker.require_pyralysis()
 
 
-@pytest.mark.parametrize("found", ["3.1.0", "3.2.0", "2.9.0"])
+@pytest.mark.parametrize("found", ["3.4.0", "3.3.0", "3.2.1", "2.9.0"])
 def test_an_older_pyralysis_is_refused_with_the_version_it_needs(monkeypatch, found):
     monkeypatch.setattr(metadata, "version", lambda name: found)
 
-    with pytest.raises(worker.PyralysisVersionError, match="3.2.1 or later.*found " + found):
+    with pytest.raises(worker.PyralysisVersionError, match="4.0.0 or later.*found " + found):
         worker.require_pyralysis()
 
 

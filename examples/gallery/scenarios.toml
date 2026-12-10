@@ -8,7 +8,8 @@
 #
 # The gain errors follow the physics. They drift smoothly over a coherence time (minutes, shorter at
 # high frequency and on long baselines, where the turbulence crossing the array changes faster), as
-# the atmosphere's do (DriftingGainInjector in pyralysis_simulation.py; pyralysis#409):
+# the atmosphere's do (gain_errors in pyralysis_simulation.py: their correlation drops to 1/e over
+# coherence_time):
 # - the ionosphere's phase grows towards low frequency (as 1/nu) and with baseline length;
 # - the troposphere's grows with frequency (as nu, after water-vapour correction at ALMA) and with
 # baseline length (as the phase structure function, about B^0.5, up to its outer scale);

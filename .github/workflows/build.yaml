@@ -118,7 +118,7 @@ jobs:
   # tox runs the tests against the built wheel (#99):
   # - py311, py312 and py313 resolve the dependencies freely, as pip install wenuray does;
   # - pinned is Python 3.12 with requirements.txt, the set the images and conda install;
-  # - the -pyralysis environments add the Pyralysis extra (3.2.1 or later, #80). Its
+  # - the -pyralysis environments add the Pyralysis extra (4.0.0 or later, #207). Its
   #   ska-ost-array-config dependency comes from SKA's index, which tox.ini sets.
   test:
     name: test (${{ matrix.env }})

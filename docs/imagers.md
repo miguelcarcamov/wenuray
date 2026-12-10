@@ -48,25 +48,15 @@ the gain errors self-calibration should solve for.
 ### Gridding
 
 Pyralysis fits χ² on the visibilities, row by row, but predicts each row's model visibility, and
-the χ² gradient, from an FFT of the model on a padded grid, interpolated at the row's (u, v). Its
-defaults, bilinear interpolation on a grid padded by 1.2, are off by a few percent of the peak
-around bright emission ([clirai/pyralysis#414](https://gitlab.com/clirai/pyralysis/-/work_items/414)),
-and a model fitted through them makes up for it. A convolution kernel tabulated finely, on a grid
-padded by 2, is within 0.06% of the exact transform (tclean's default is within 0.02%):
+the χ² gradient, from an FFT of the model on a padded grid, read at the row's (u, v) with a
+convolution kernel; its residual image is gridded with the same. Its defaults, a Kaiser-Bessel
+kernel tuned to a padding of 1.2 and evaluated at each visibility's own offset, are within about
+0.02% of the exact transform, as tclean's are. Pyralysis's options (`estimator`, `ckernel`,
+`padding_factor`, ...) change them; see
+[Pyralysis's documentation](https://pyralysis.readthedocs.io/).
 
-```python
-Pyralysis(geometry, weighting, terms=[...], optimizer="lbfgsb",
-          estimator="degridding", ckernel="gaussian-sinc", ckernel_oversampling=8,
-          padding_factor=2.0)
-```
-
-Each iteration then costs more: the grid has about 2.8 times as many cells. Of the kernels
-Pyralysis's options build, all 3 cells wide, Gaussian-sinc is the most accurate; its prolate
-spheroidal (`pswf1`) needs 7 cells, as tclean's, which the options can't set yet.
-
-Pyralysis 3.3.0 grids the residual image, which gives the round's noise and peak S/N, at padding 1.2
-without a kernel whatever these options say, so it keeps a few percent of error around bright
-emission until Pyralysis grids it with them.
+`hermitian_symmetry=True` predicts the visibilities on the Hermitian half of the uv grid, as
+Pyralysis 4.0.0 does without rewriting the data; it is off by default, as in Pyralysis.
 
 Inside its mask, a model with a weak regularisation also fits the noise: the residual there falls
 below the thermal noise, which flatters the round's peak S/N. A stronger regularisation term, a
@@ -77,7 +67,9 @@ falls below 0.9 times the thermal noise
 built inside Pyralysis and written nowhere, so those rounds' noise is measured over the whole
 residual, with sigma clipping.
 
-Wenuray needs Pyralysis 3.2.1 or later. The conda files and the Docker images install it with
+Wenuray needs Pyralysis 4.0.0 or later: earlier versions grid the residual image, which gives
+each round's noise and peak S/N, a few percent of the peak off around bright emission
+([clirai/pyralysis#414](https://gitlab.com/clirai/pyralysis/-/work_items/414)). The conda files and the Docker images install it with
 Wenuray, on CPU or GPU ([Installation](installation.md#with-conda-or-micromamba)); with pip,
 `pip install "wenuray[pyralysis]"`, with SKA's index for its `ska-ost-array-config`
 (`--extra-index-url https://artefact.skao.int/repository/pypi-internal/simple`).
