@@ -127,7 +127,6 @@ class TestTheCellMustSampleTheData:
             return metres, np.full(len(metres), 1e9)
 
         monkeypatch.setattr(contract, "uv_extent", uv_extent)
-        monkeypatch.setattr(contract, "_radians", lambda cell: float(cell[:-6]) * ARCSEC)
         return state
 
     def test_a_grid_that_holds_every_row_images(self, ms, uv):
@@ -317,3 +316,14 @@ class TestAutoGrid:
     @pytest.mark.parametrize("pixels, size", [(1, 2), (1831, 1920), (1000, 1000), (1001, 1024)])
     def test_image_sizes_are_even_and_five_smooth(self, pixels, size):
         assert contract._fft_size(pixels) == size
+
+
+@pytest.mark.parametrize(
+    "cell, arcsec", [
+        ("0.1arcsec", 0.1), ("1.2 arcsec", 1.2), ("2.5arcmin", 150.0), ("0.01deg", 36.0),
+        ("5mas", 0.005), ("10marcsec", 0.01), ('0.2"', 0.2), ("1'", 60.0), ("0.5", 0.5)
+    ]
+)
+def test_cells_are_read_as_casa_reads_them(cell, arcsec):
+    """#206: without CASA's quanta; a bare number is in arcseconds, as tclean takes it"""
+    assert contract._radians(cell) == pytest.approx(arcsec * ARCSEC, rel=1e-12)
