@@ -28,15 +28,15 @@ with the reasoning behind each value.
 
 | Scenario | Target | Phase errors | Peak S/N with tclean | Peak S/N with Pyralysis |
 | --- | --- | --- | --- | --- |
-| MeerKAT · 816 MHz · up to 8 km | a giant radio galaxy and field sources | 33° → 6.6° / 5.6° | 83 → **1786** (1851) | 122 → **1704** (1806) |
-| VLA D · 1.5 GHz · up to 1 km | a nearby spiral galaxy | 19° → 3.7° / 4.1° | 87 → **486** (489) | 87 → **611** (584) |
-| VLA A · 1.5 GHz · up to 36 km | a powerful radio galaxy, Cygnus A-like | 53° → 9.1° / 8.2° | 40 → **815** (815) | 39 → **861** (909) |
-| VLA D · 45 GHz · up to 1 km | compact HII regions in a star-forming region | 40° → 5.2° / 5.2° | 90 → **852** (846) | 98 → **1091** (1103) |
-| VLA A · 45 GHz · up to 36 km | a young star's disk at 7 mm | 87° → 20° / 23° | 21 → **625** (766) | 23 → **638** (1006) |
-| ALMA C-3 · 100 GHz · up to 500 m | filaments meeting in a hub of dense cores | 21° → 5.1° / 5.3° | 121 → **732** (716) | 125 → **761** (746) |
-| ALMA C-8 · 100 GHz · up to 8.5 km | a protoplanetary disk with rings and gaps | 58° → 12° / 12° | 82 → **1501** (1574) | 84 → **2319** (2257) |
-| ALMA C-3 · 345 GHz · up to 500 m | a gravitationally lensed dusty galaxy | 41° → 7.3° / 7.2° | 84 → **1068** (1036) | 81 → **1002** (1011) |
-| ALMA C-8 · 345 GHz · up to 8.5 km | a protoplanetary disk with rings, gaps and spiral arms | 75° → 23° / 23° | 50 → **1284** (1532) | 44 → **2120** (2277) |
+| MeerKAT · 816 MHz · up to 8 km | a giant radio galaxy and field sources | 37° → 5.7° / 4.7° | 77 → **1817** (1851) | 170 → **1945** (2018) |
+| VLA D · 1.5 GHz · up to 1 km | a nearby spiral galaxy | 15° → 4.3° / 4.2° | 107 → **472** (489) | 122 → **617** (586) |
+| VLA A · 1.5 GHz · up to 36 km | a powerful radio galaxy, Cygnus A-like | 50° → 9.9° / 11° | 46 → **831** (815) | 45 → **911** (895) |
+| VLA D · 45 GHz · up to 1 km | compact HII regions in a star-forming region | 33° → 5.9° / 6.2° | 92 → **869** (846) | 98 → **1094** (1094) |
+| VLA A · 45 GHz · up to 36 km | a young star's disk at 7 mm | 82° → 21° / 22° | 31 → **763** (766) | 31 → **922** (999) |
+| ALMA C-3 · 100 GHz · up to 500 m | filaments meeting in a hub of dense cores | 18° → 4.9° / 4.9° | 140 → **737** (716) | 138 → **739** (720) |
+| ALMA C-8 · 100 GHz · up to 8.5 km | a protoplanetary disk with rings and gaps | 49° → 13° / 13° | 146 → **1396** (1574) | 128 → **2132** (2213) |
+| ALMA C-3 · 345 GHz · up to 500 m | a gravitationally lensed dusty galaxy | 38° → 8.1° / 8.0° | 106 → **1062** (1036) | 107 → **1070** (1038) |
+| ALMA C-8 · 345 GHz · up to 8.5 km | a protoplanetary disk with rings, gaps and spiral arms | 77° → 23° / 23° | 69 → **1098** (1532) | 62 → **1352** (2226) |
 
 Phase errors: the injected antenna phases relative to the reference antenna, rms, and those left
 after self-calibration with tclean / Pyralysis. Peak S/N: before → **after** (without gain
@@ -82,35 +82,35 @@ knowing where the emission is, which tclean only found by the end of its own sel
 first rounds are helped, and the two imagers don't start from the same knowledge.
 
 Pyralysis needs a mask. Without one, its model, free and positive in every pixel, absorbs the gain
-errors and the noise. On the 45 GHz VLA D scenario, its image before self-calibration already had a
-peak S/N of 445, against tclean's 90, and 11° of phase error was left after self-calibration,
-against 5° with this mask. A mask derived from the data each round, e.g. from the dirty image above
+errors and the noise. In an earlier run of the 45 GHz VLA D scenario, its image before
+self-calibration already had a peak S/N of 445, against tclean's 90, and 11° of phase error was
+left after self-calibration, against 5° with this mask. A mask derived from the data each round, e.g. from the dirty image above
 its noise and sidelobes, grown by a beam, would make Pyralysis independent of tclean; until then,
 the gallery uses tclean's.
 ```
 
 ```{note}
 **Pyralysis fits part of the noise inside its mask.** Its model is free in every masked pixel, so
-it takes up the noise there too: its residual inside the mask is 0.1 to 0.7 times the thermal
-noise, and on the extended arrays, whose sidelobes carry that fit beyond the mask, 0.6 to 0.8
-times it outside. CLEAN's residual is 1.3 to 3 times the thermal noise inside its mask, where it
-leaves deconvolution errors, and the thermal noise outside. So Pyralysis's peak S/N is higher than
-tclean's on the same data, and its ideal image's too: the noise it reports is lower than the
-data's. The gallery was made before Wenuray measured Pyralysis's rounds outside and inside its mask
-([#167](https://github.com/miguelcarcamov/wenuray/issues/167), 1.2.1): its Pyralysis noise is
-the whole residual's, with sigma clipping.
+it takes up the noise there too: its residual inside the mask is 0.06 to 0.75 times the thermal
+noise, and on the VLA and ALMA C-8 at 100 GHz, whose sidelobes carry that fit beyond the mask, 0.6
+to 0.9 times it outside. CLEAN's residual is 1.3 to 3.5 times the thermal noise inside its mask,
+where it leaves deconvolution errors, and about the thermal noise outside. Wenuray measures a
+Pyralysis round's noise outside its mask
+([#167](https://github.com/miguelcarcamov/wenuray/issues/167)), but there too it is below the
+data's, so Pyralysis's peak S/N is higher than tclean's on the same data, and its ideal image's
+too.
 
 | Residual noise over the thermal noise | tclean, in / out of the mask | Pyralysis, in / out of the mask |
 | --- | --- | --- |
-| MeerKAT · 816 MHz | 1.65 / 1.06 | 0.74 / 1.07 |
-| VLA D · 1.5 GHz | 1.36 / 1.02 | 0.20 / 0.80 |
-| VLA A · 1.5 GHz | 1.30 / 1.03 | 0.33 / 0.98 |
-| VLA D · 45 GHz | 1.46 / 1.01 | 0.10 / 0.80 |
-| VLA A · 45 GHz | 2.47 / 1.27 | 0.21 / 1.23 |
-| ALMA C-3 · 100 GHz | 1.37 / 0.99 | 0.49 / 0.96 |
-| ALMA C-8 · 100 GHz | 2.75 / 1.05 | 0.13 / 0.61 |
-| ALMA C-3 · 345 GHz | 1.88 / 1.03 | 0.51 / 1.01 |
-| ALMA C-8 · 345 GHz | 3.20 / 1.23 | 0.11 / 0.66 |
+| MeerKAT · 816 MHz | 1.67 / 1.04 | 0.75 / 0.94 |
+| VLA D · 1.5 GHz | 1.40 / 1.04 | 0.12 / 0.79 |
+| VLA A · 1.5 GHz | 1.30 / 0.99 | 0.41 / 0.89 |
+| VLA D · 45 GHz | 1.41 / 0.98 | 0.09 / 0.77 |
+| VLA A · 45 GHz | 2.08 / 1.02 | 0.13 / 0.83 |
+| ALMA C-3 · 100 GHz | 1.32 / 0.99 | 0.46 / 0.96 |
+| ALMA C-8 · 100 GHz | 2.79 / 1.14 | 0.13 / 0.62 |
+| ALMA C-3 · 345 GHz | 1.86 / 1.03 | 0.51 / 1.00 |
+| ALMA C-8 · 345 GHz | 3.48 / 1.43 | 0.06 / 0.94 |
 
 The noise is the MAD standard deviation of each self-calibrated image's residual, in the mask
 Pyralysis used (tclean's, grown by a beam) and outside it, over that of tclean's ideal residual
@@ -157,27 +157,32 @@ a perfect calibration reaches), with tclean (circles) and Pyralysis (squares). R
 phase errors injected, and those left after self-calibration.
 ```
 
-Both imagers leave the same phase errors, within a degree or two, in every scenario: the
+Both imagers leave the same phase errors, within a degree, in every scenario: the
 self-calibration doesn't depend on the imager. Six scenarios reach their ideal image with both, to
-within 5% of its peak S/N (MeerKAT and the 1.5 GHz VLA A with Pyralysis to within 6%). Three
-don't, the three with the most phase error at the longest baselines:
+within 4% of its peak S/N or above it. Three don't with at least one imager, the three with the
+most phase error at the longest baselines:
 
-- **The young star's disk, VLA A at 45 GHz**, ends at 82% of the ideal's peak S/N with tclean and
-  63% with Pyralysis, with about 20° of phase left. Its errors, 87° rms drifting over two
-  minutes, are more than four steps of solutions remove on a source this faint per integration: a
-  longer schedule, or solutions combined over spectral windows, would go further.
-- **The disks with ALMA C-8**, at 100 and 345 GHz, end at 95% and 84% of the ideal with tclean,
-  and within 3% and 7% with Pyralysis. The 12° and 23° left are mostly the noise of solutions
-  every 30 s at those frequencies, not error left uncorrected, as the images show. At 345 GHz,
-  CLEAN leaves rings around the disk's rings in its residual, 1.2 times the ideal's noise outside
-  the mask, which its ideal image doesn't have.
+- **The young star's disk, VLA A at 45 GHz**, reaches its ideal with tclean and ends at 92% of it
+  with Pyralysis, with 21° of phase left with both. As tclean's image reaches the ideal, those
+  degrees are mostly the noise of solutions every integration on a source this faint, not error
+  left uncorrected.
+- **The disk with ALMA C-8 at 100 GHz** ends at 89% of the ideal with tclean and 96% with
+  Pyralysis, with 13° left. CLEAN's residual is 1.14 times the thermal noise outside its mask.
+- **The disk with ALMA C-8 at 345 GHz** ends at 72% of the ideal with tclean and 61% with
+  Pyralysis, with 23° left of 77°. Its errors drift fastest of all, over a minute, faster than the
+  two-minute solutions follow, so the solutions every integration have the most to remove, and the
+  image noise is still falling at the last round (below): a longer schedule would go further. CLEAN
+  leaves rings around the disk's rings in its residual, 1.4 times the thermal noise outside the
+  mask, which its ideal image doesn't have; Pyralysis leaves errors towards the edge of the field,
+  outside its mask.
 
 ```{figure} _static/gallery/convergence.png
 :alt: Image noise against the ideal image's, round by round, per scenario
 
 The image noise over the ideal image's, round by round, with each imager. The solution over the
 whole observation removes only the errors' mean; the solutions over two minutes follow the slow
-drift, and those every integration the rest, which brings every scenario to its thermal floor.
+drift, and those every integration the rest, which brings every scenario but the ALMA C-8 ones to
+its thermal floor.
 ```
 
 ## Each scenario
