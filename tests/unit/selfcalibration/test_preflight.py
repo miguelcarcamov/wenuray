@@ -8,8 +8,8 @@ from wenuray.config import SolveOptions
 import numpy as np
 
 from wenuray.selfcalibration.preflight import (
-    VisibilitySample, _noise_over_sigma, _selected_channels, absorbed_spectrum, predict,
-    weight_anomalies
+    VisibilitySample, _difference_noise, _noise_over_sigma, _selected_channels, absorbed_spectrum,
+    predict, weight_anomalies
 )
 from wenuray.selfcalibration.steps import Ampcal, AmpPhasecal, Phasecal
 
@@ -163,6 +163,32 @@ class TestWeightAnomalies:
         assert (first, second, spw) == ("A0", "A1", 3)
         assert ratio == pytest.approx(1.0, rel=0.03)
 
+    def test_sigma_that_varies_within_a_baseline_is_measured_sample_by_sample(self):
+        # #212: half the visibilities 4 times noisier, as after baseline-dependent averaging, and
+        # SIGMA says so: right weights. The noisy half would set a standard deviation that a
+        # median SIGMA, set by the quiet half, doesn't explain
+        rng = np.random.default_rng(1)
+        sigma = np.repeat([0.1, 0.4], 2000)
+        delta = math.sqrt(2) * sigma * (rng.standard_normal(4000) + 1j * rng.standard_normal(4000))
+        per_baseline = {(0, 1, 0): [(delta, sigma)]}
+
+        ((*_, ratio), ) = _noise_over_sigma(per_baseline, np.array(["A0", "A1"]), np.array([0]))
+
+        assert ratio == pytest.approx(1.0, rel=0.03)
+
+    def test_the_noise_is_the_ratio_times_the_sigma_scale(self):
+        # #212: the measured noise over SIGMA, 1.5 here, times the SIGMA of a visibility
+        rng = np.random.default_rng(2)
+        sigma = np.repeat([0.1, 0.4], 4000)
+        delta = 1.5 * math.sqrt(2) * sigma * (
+            rng.standard_normal(8000) + 1j * rng.standard_normal(8000)
+        )
+
+        noise, count = _difference_noise({(0, 1, 0): [(delta, sigma)]}, 0.2)
+
+        assert noise == pytest.approx(1.5 * 0.2, rel=0.03)
+        assert count == 16000
+
     def test_right_weights_raise_nothing(self):
         assert weight_anomalies(self.sample(1.02, 0.97, 1.01, 0.99, 1.0)) == ""
         assert weight_anomalies(SAMPLE) == ""  # nothing measured
@@ -227,7 +253,7 @@ class TestNoiseFromTheHands:
             ("the parallel hands", _hand_differences(block)),
         ):
             per_baseline = {key: [pair] for key, pair in differences.items()}
-            noise, count = _difference_noise(per_baseline)
+            noise, count = _difference_noise(per_baseline, self.SIGMA)  # SIGMA is uniform
             found[name] = (noise, count, per_baseline)
         return found
 

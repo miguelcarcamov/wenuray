@@ -352,6 +352,11 @@ def read_sample(ms: str, selection: Selection, model: bool = True) -> Optional[V
 
     weight_sum = sum(block["weights"][0] for block in blocks)
     weight_squares = sum(block["weights"][1] for block in blocks)
+    # The rms SIGMA of the visibilities, each weighted as the image weights it (w^2): the noise of
+    # a visibility, so that noise * sqrt(sum w^2) / sum w stays the image's noise when SIGMA
+    # varies across the data, as it does after baseline-dependent averaging (#212)
+    weighted_sigma = sum(block["weights"][2] for block in blocks)
+    sigma_scale = math.sqrt(weighted_sigma / weight_squares) if weight_squares > 0 else math.nan
     sampled = sum(block["rows"] for block in blocks)
     amplitudes = np.concatenate([block["model"] for block in blocks])
     estimates = {}
@@ -363,7 +368,7 @@ def read_sample(ms: str, selection: Selection, model: bool = True) -> Optional[V
         for block in blocks:
             for key, (delta, sigma) in differenced(block).items():
                 per_baseline.setdefault(key, []).append((delta, sigma))
-        noise, count = _difference_noise(per_baseline)
+        noise, count = _difference_noise(per_baseline, sigma_scale)
         if noise is not None:
             estimates[name] = (noise, count, per_baseline)
     antennas = np.unique(np.concatenate([block["antennas"] for block in blocks]))
@@ -438,7 +443,8 @@ def _read_block(selected, start: int, nrow: int, model: bool = True) -> dict:
         "parallel_hands": len(hands),
         "weights": (
             float(np.sum(weights * unflagged_channels)),
-            float(np.sum(weights**2 * unflagged_channels))
+            float(np.sum(weights**2 * unflagged_channels)),
+            float(np.sum(weights**2 * sigma[hands]**2 * unflagged_channels))
         ),
         "rows": nrow,
     }
@@ -463,7 +469,9 @@ def _antenna_flagged(blocks: list, nantennas: int) -> Tuple[float, ...]:
 def _differences(block: dict, interval: float) -> dict:
     """
     Differences of consecutive integrations of each baseline, correlation and channel, by
-    (antenna1, antenna2, data description), with the SIGMA of the visibilities differenced
+    (antenna1, antenna2, data description), with the noise the two visibilities' SIGMA state
+    together, the root mean square of the two: they differ when the integrations do, e.g. after
+    baseline-dependent averaging (#212)
     """
     differences = {}
     keys = block["baseline"] * 1000 + block["ddid"]
@@ -476,7 +484,10 @@ def _differences(block: dict, interval: float) -> dict:
             continue
         both = ~block["flags"][..., first] & ~block["flags"][..., second]
         delta = block["data"][..., second] - block["data"][..., first]
-        sigma = np.broadcast_to(block["sigma"][:, None, first], delta.shape)
+        sigma = np.broadcast_to(
+            np.sqrt((block["sigma"][:, None, first]**2 + block["sigma"][:, None, second]**2) / 2),
+            delta.shape
+        )
         baseline, ddid = divmod(int(key), 1000)
         differences[(*divmod(baseline, 100000), ddid)] = (delta[both], sigma[both])
     return differences
@@ -507,21 +518,30 @@ def _hand_differences(block: dict) -> dict:
     return differences
 
 
-def _difference_noise(per_baseline: dict) -> Tuple[Optional[float], int]:
+def _difference_noise(per_baseline: dict, sigma_scale: float) -> Tuple[Optional[float], int]:
     """
     The noise of the real or imaginary part of one visibility from differences of two
     visibilities, which have sqrt(2) times it, and how many components it was measured on: a robust
-    (MAD) scatter. None with too few differences
+    (MAD) scatter. Each difference is divided by the noise its SIGMA states, so that the scatter
+    is the ratio of the noise to SIGMA however SIGMA varies across the data (#212); the noise is
+    that ratio times sigma_scale, the SIGMA of a visibility. None with too few differences
     """
-    differences = np.concatenate(
-        [delta for pairs in per_baseline.values() for delta, _ in pairs]
-        or [np.zeros(0, dtype=complex)]
-    )
-    if differences.size < 10:
+    normalised = _normalised(per_baseline.values())
+    if normalised.size < 10 or not sigma_scale > 0:
         return None, 0
-    components = np.concatenate([differences.real, differences.imag])
-    noise = MAD_TO_SIGMA * np.median(np.abs(components - np.median(components))) / math.sqrt(2)
-    return (float(noise), components.size) if noise > 0 else (None, 0)
+    components = np.concatenate([normalised.real, normalised.imag])
+    ratio = MAD_TO_SIGMA * np.median(np.abs(components - np.median(components))) / math.sqrt(2)
+    return (float(ratio * sigma_scale), components.size) if ratio > 0 else (None, 0)
+
+
+def _normalised(groups) -> np.ndarray:
+    """The differences of groups of (difference, sigma) pairs, each over its sigma (> 0 only)"""
+    delta = np.concatenate(
+        [delta for pairs in groups for delta, _ in pairs] or [np.zeros(0, dtype=complex)]
+    )
+    sigma = np.concatenate([sigma for pairs in groups for _, sigma in pairs] or [np.zeros(0)])
+    stated = sigma > 0
+    return delta[stated] / sigma[stated]
 
 
 def _least_raised(estimates: dict) -> str:
@@ -549,19 +569,20 @@ def _noise_over_sigma(per_baseline: dict, names: np.ndarray, dd_spw: np.ndarray)
     """
     Each baseline and spectral window's measured noise over the noise its SIGMA states. A
     difference of two visibilities has sqrt(2) times their noise in each of its real and
-    imaginary parts; the visibilities are independent, so a plain standard deviation is right
+    imaginary parts; the visibilities are independent, so a plain standard deviation is right.
+    Each difference is divided by its own SIGMA first: SIGMA varies within a baseline when its
+    integrations do, and the noisiest ones would otherwise set the standard deviation against a
+    median SIGMA set by the others (#212)
     """
     ratios = []
     for (antenna1, antenna2, ddid), pairs in sorted(per_baseline.items()):
-        delta = np.concatenate([delta for delta, _ in pairs])
-        sigma = np.concatenate([sigma for _, sigma in pairs])
-        if delta.size < MIN_DIFFERENCES or not np.median(sigma) > 0:
+        normalised = _normalised([pairs])
+        if normalised.size < MIN_DIFFERENCES:
             continue
-        measured = np.std(np.concatenate([delta.real, delta.imag])) / math.sqrt(2)
         ratios.append(
             (
                 str(names[antenna1]), str(names[antenna2]), int(dd_spw[ddid]),
-                float(measured / np.median(sigma))
+                float(np.std(np.concatenate([normalised.real, normalised.imag])) / math.sqrt(2))
             )
         )
     return tuple(ratios)
