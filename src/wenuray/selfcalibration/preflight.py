@@ -334,11 +334,30 @@ def read_sample(ms: str, selection: Selection, model: bool = True) -> Optional[V
             ddids = np.unique(selected.getcol("DATA_DESC_ID"))
             with open_table(os.path.join(ms, "ANTENNA")) as antenna_table:
                 nbaselines = antenna_table.nrows() * (antenna_table.nrows() - 1) // 2
-            block_rows = INTEGRATIONS_PER_BLOCK * nbaselines * len(ddids)
-            blocks = [
-                _read_block(selected, start, min(block_rows, nrows - start), model)
-                for start in _block_starts(nrows, block_rows)
-            ]
+            # Each data description is read on its own: the spectral windows may differ in
+            # their number of channels, and a block of rows across them has no single shape
+            block_rows = INTEGRATIONS_PER_BLOCK * nbaselines
+            blocks, weights = [], [0.0, 0.0]
+            for ddid in ddids:
+                # From the measurement set: casatools can't query a query's (temporary) table
+                description = ms_table.query(
+                    query=" AND ".join(conditions + ["DATA_DESC_ID == {0}".format(int(ddid))])
+                )
+                try:
+                    ddid_rows = description.nrows()
+                    ddid_blocks = [
+                        _read_block(description, start, min(block_rows, ddid_rows - start), model)
+                        for start in _block_starts(ddid_rows, block_rows)
+                    ]
+                finally:
+                    description.close()
+                # The weights of the rows sampled, scaled to all of this description's rows
+                sampled = sum(block["rows"] for block in ddid_blocks)
+                for index in (0, 1):
+                    weights[index] += sum(
+                        block["weights"][index] for block in ddid_blocks
+                    ) * ddid_rows / sampled
+                blocks.extend(ddid_blocks)
         finally:
             selected.close()
     with open_table(os.path.join(ms, "DATA_DESCRIPTION")) as dd_table:
@@ -350,9 +369,7 @@ def read_sample(ms: str, selection: Selection, model: bool = True) -> Optional[V
         nantenna_rows = antenna_table.nrows()
     channels = _selected_channels(indices, dd_spw, all_channels, ddids)
 
-    weight_sum = sum(block["weights"][0] for block in blocks)
-    weight_squares = sum(block["weights"][1] for block in blocks)
-    sampled = sum(block["rows"] for block in blocks)
+    weight_sum, weight_squares = weights
     amplitudes = np.concatenate([block["model"] for block in blocks])
     estimates = {}
     for name, differenced in (
@@ -388,7 +405,7 @@ def read_sample(ms: str, selection: Selection, model: bool = True) -> Optional[V
         channels=tuple(int(n) for n in channels),
         parallel_hands=blocks[0]["parallel_hands"],
         band=(min(low for low, _ in edges), max(high for _, high in edges)),
-        weights=(weight_sum * nrows / sampled, weight_squares * nrows / sampled),
+        weights=(weight_sum, weight_squares),
         noise_over_sigma=_noise_over_sigma(per_baseline, _antenna_names(ms), dd_spw),
         noise_from=noise_from,
         other_noise=others[0] if others else None,
